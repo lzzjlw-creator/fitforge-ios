@@ -1,0 +1,86 @@
+name: Build FitForge (iOS IPA + Windows Desktop)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-ipa:
+    name: 云端 macOS 编译 iOS 安装包 (.ipa)
+    runs-on: macos-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 安装最新稳定版 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 安装 Dart 依赖
+        run: flutter pub get
+
+      - name: 编译 iOS Release（无签名，交由 Windows Sideloadly / SideStore 自签）
+        run: flutter build ios --release --no-codesign
+
+      - name: 打包 FitForge-iOS.ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -r -9 FitForge-iOS.ipa Payload
+
+      - name: 上传 FitForge-iOS.ipa 构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: FitForge-iOS-IPA
+          path: build/ipa/FitForge-iOS.ipa
+          retention-days: 30
+
+      - name: 发布到 GitHub Releases（一键直链下载 .ipa）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/ipa/FitForge-iOS.ipa --clobber
+          else
+            gh release create "$TAG" build/ipa/FitForge-iOS.ipa \
+              --title "健迹 FitForge iOS 最新版 (.ipa)" \
+              --notes "直接下载下方 FitForge-iOS.ipa，在 Windows 上拖入 Sideloadly 或 SideStore 即可签名安装到 iPhone。"
+          fi
+
+  build-windows-exe:
+    name: 编译 Windows 独立桌面版 (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 安装最新稳定版 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 安装 Dart 依赖
+        run: flutter pub get
+
+      - name: 编译 Windows Release
+        run: flutter build windows --release
+
+      - name: 打包 Windows 压缩包
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath FitForge-Windows.zip -Force
+
+      - name: 上传 Windows 独立桌面版
+        uses: actions/upload-artifact@v4
+        with:
+          name: FitForge-Windows-Desktop
+          path: FitForge-Windows.zip
+          retention-days: 30
