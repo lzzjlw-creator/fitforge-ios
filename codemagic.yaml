@@ -1,0 +1,29 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build FitForge iOS IPA (Unsigned for Sideloadly / SideStore)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+    scripts:
+      - name: Check Flutter SDK and get packages
+        script: |
+          flutter --version
+          if ! flutter pub get; then
+            flutter channel stable
+            flutter upgrade --force
+            flutter pub get
+          fi
+      - name: Build iOS Release (no-codesign)
+        script: |
+          flutter build ios --release --no-codesign
+      - name: Package FitForge-iOS.ipa
+        script: |
+          mkdir -p build/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -r -9 FitForge-iOS.ipa Payload
+          ls -lh FitForge-iOS.ipa
+    artifacts:
+      - build/ipa/FitForge-iOS.ipa

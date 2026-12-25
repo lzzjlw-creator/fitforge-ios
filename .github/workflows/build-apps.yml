@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   build-ios-ipa:
-    name: 云端 macOS 编译 iOS 安装包 (.ipa)
-    runs-on: macos-15-intel
+    name: 云端 macOS 编译 iOS 安装包 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: 拉取代码
         uses: actions/checkout@v4
@@ -38,7 +42,7 @@ jobs:
       - name: 上传 FitForge-iOS.ipa 构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: FitForge-iOS-IPA
+          name: FitForge-iOS-IPA-${{ matrix.os }}
           path: build/ipa/FitForge-iOS.ipa
           retention-days: 30
 
@@ -51,8 +55,9 @@ jobs:
             gh release upload "$TAG" build/ipa/FitForge-iOS.ipa --clobber
           else
             gh release create "$TAG" build/ipa/FitForge-iOS.ipa \
-              --title "健迹 FitForge iOS 最新版 (.ipa)" \
-              --notes "直接下载下方 FitForge-iOS.ipa，在 Windows 上拖入 Sideloadly 或 SideStore 即可签名安装到 iPhone。"
+              --title "健迹 FitForge 最新版安装包" \
+              --notes "iOS 用户请下载 FitForge-iOS.ipa，在 Windows 上拖入 Sideloadly 或 SideStore 即可签名安装到 iPhone。" \
+              || gh release upload "$TAG" build/ipa/FitForge-iOS.ipa --clobber
           fi
 
   build-windows-exe:
@@ -84,3 +89,18 @@ jobs:
           name: FitForge-Windows-Desktop
           path: FitForge-Windows.zip
           retention-days: 30
+
+      - name: 同步上传 Windows 版到 GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" FitForge-Windows.zip --clobber
+          else
+            gh release create "$TAG" FitForge-Windows.zip \
+              --title "健迹 FitForge 最新版安装包" \
+              --notes "iOS 用户请下载 FitForge-iOS.ipa，在 Windows 上拖入 Sideloadly 或 SideStore 即可签名安装到 iPhone。" \
+              || gh release upload "$TAG" FitForge-Windows.zip --clobber
+          fi
