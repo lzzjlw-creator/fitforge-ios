@@ -11,7 +11,7 @@ permissions:
 jobs:
   build-ios-ipa:
     name: 云端 macOS 编译 iOS 安装包 (.ipa)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: 拉取代码
         uses: actions/checkout@v4
